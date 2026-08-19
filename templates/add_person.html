@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>Add Person</title>
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<div class="form-container">
+
+<h1>Add Person</h1>
+
+<form method="POST">
+
+<input type="text"
+name="name"
+placeholder="Enter Name"
+required>
+
+<select name="role" required>
+
+<option value="">
+Select Role
+</option>
+
+<option value="students">
+Student
+</option>
+
+<option value="teachers">
+Teacher
+</option>
+
+</select>
+
+<button type="submit">
+Capture Face
+</button>
+
+</form>
+
+</div>
+
+</body>
+</html>

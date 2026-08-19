@@ -1,0 +1,326 @@
+// =====================================================
+// BLYNK CONFIG
+// =====================================================
+
+#define BLYNK_TEMPLATE_ID "TMPL3azEIzBa0"
+#define BLYNK_TEMPLATE_NAME "IOT BASED AUTONOMUS ROBOT EDUCATIONAL SYSTEM"
+#define BLYNK_AUTH_TOKEN "BUkdzhpx5G1p5QAO-ySm5xOAcWQGrHQi"
+
+#define BLYNK_PRINT Serial
+
+// =====================================================
+// LIBRARIES
+// =====================================================
+
+#include <WiFi.h>
+#include <WebServer.h>
+
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+
+#include <WiFiClient.h>
+#include <BlynkSimpleEsp32.h>
+
+// =====================================================
+// WIFI
+// =====================================================
+
+const char* WIFI_SSID = "Akash";
+const char* WIFI_PASS = "12345678";
+
+// =====================================================
+// LCD I2C
+// =====================================================
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+// =====================================================
+// WEB SERVER
+// =====================================================
+
+WebServer server(80);
+
+// =====================================================
+// UART2 FROM ARDUINO
+// =====================================================
+
+#define ARDUINO_RX 16
+
+HardwareSerial ArduinoSerial(2);
+
+// =====================================================
+// BLYNK VIRTUAL PINS
+// =====================================================
+
+#define V_DISTANCE   V0
+#define V_MOTION     V1
+#define V_OBSTACLE   V2
+#define V_PIR_BUZ    V3
+#define V_MAN_BUZ    V4
+#define V_DIRECTION  V5
+#define V_SMS_COUNT  V6
+
+String rxBuf;
+
+bool lastMotionFlag = false;
+
+// =====================================================
+// STUDENT DISPLAY
+// =====================================================
+
+void handleStudent() {
+
+  String name = server.arg("name");
+
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("Student Found");
+
+  lcd.setCursor(0,1);
+  lcd.print(name);
+
+  server.send(
+    200,
+    "text/plain",
+    "Student OK"
+  );
+}
+
+// =====================================================
+// TEACHER DISPLAY
+// =====================================================
+
+void handleTeacher() {
+
+  String name = server.arg("name");
+
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("Teacher Found");
+
+  lcd.setCursor(0,1);
+  lcd.print(name);
+
+  server.send(
+    200,
+    "text/plain",
+    "Teacher OK"
+  );
+}
+
+// =====================================================
+// UNKNOWN DISPLAY
+// =====================================================
+
+void handleUnknown() {
+
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("Unknown Face");
+
+  lcd.setCursor(0,1);
+  lcd.print("Access Denied");
+
+  server.send(
+    200,
+    "text/plain",
+    "Unknown OK"
+  );
+}
+
+// =====================================================
+// SETUP
+// =====================================================
+
+void setup() {
+
+  Serial.begin(115200);
+
+  // =====================================================
+  // ARDUINO TELEMETRY SERIAL
+  // =====================================================
+
+  ArduinoSerial.begin(
+    9600,
+    SERIAL_8N1,
+    ARDUINO_RX,
+    -1
+  );
+
+  rxBuf.reserve(96);
+
+  // =====================================================
+  // LCD INIT
+  // =====================================================
+
+  lcd.init();
+
+  lcd.backlight();
+
+  lcd.setCursor(0,0);
+  lcd.print("Connecting WiFi");
+
+  // =====================================================
+  // WIFI CONNECT
+  // =====================================================
+
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  while (WiFi.status() != WL_CONNECTED) {
+
+    delay(500);
+
+    Serial.print(".");
+  }
+
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("WiFi Connected");
+
+  lcd.setCursor(0,1);
+  lcd.print(WiFi.localIP());
+
+  Serial.println("");
+  Serial.print("IP: ");
+
+  Serial.println(WiFi.localIP());
+
+  delay(3000);
+
+  lcd.clear();
+
+  lcd.setCursor(0,0);
+  lcd.print("AI Attendance");
+
+  // =====================================================
+  // BLYNK START
+  // =====================================================
+
+  Blynk.begin(
+    BLYNK_AUTH_TOKEN,
+    WIFI_SSID,
+    WIFI_PASS
+  );
+
+  // =====================================================
+  // HTTP ROUTES
+  // =====================================================
+
+  server.on("/student", handleStudent);
+
+  server.on("/teacher", handleTeacher);
+
+  server.on("/unknown", handleUnknown);
+
+  server.begin();
+
+  Serial.println("HTTP Server Started");
+}
+
+// =====================================================
+// LOOP
+// =====================================================
+
+void loop() {
+
+  Blynk.run();
+
+  server.handleClient();
+
+  readArduinoTelemetry();
+}
+
+// =====================================================
+// READ ARDUINO TELEMETRY
+// =====================================================
+
+void readArduinoTelemetry() {
+
+  while (ArduinoSerial.available()) {
+
+    char c = ArduinoSerial.read();
+
+    if (c == '\n') {
+
+      parseTelemetry(rxBuf);
+
+      rxBuf = "";
+
+    } else if (c != '\r' && rxBuf.length() < 90) {
+
+      rxBuf += c;
+
+    } else if (rxBuf.length() >= 90) {
+
+      rxBuf = "";
+    }
+  }
+}
+
+// =====================================================
+// PARSE TELEMETRY
+// =====================================================
+
+void parseTelemetry(const String& line) {
+
+  // Expected:
+  // $T,dist,motion,obs,pirBuz,manBuz,dir,sms
+
+  if (!line.startsWith("$T,")) return;
+
+  int vals[7] = {0};
+
+  int idx = 3;
+
+  uint8_t i = 0;
+
+  while (idx <= (int)line.length() && i < 7) {
+
+    int comma = line.indexOf(',', idx);
+
+    if (comma == -1)
+      comma = line.length();
+
+    vals[i++] = line.substring(idx, comma).toInt();
+
+    idx = comma + 1;
+  }
+
+  if (i < 7) return;
+
+  // =====================================================
+  // SEND TO BLYNK
+  // =====================================================
+
+  Blynk.virtualWrite(V_DISTANCE,  vals[0]);
+
+  Blynk.virtualWrite(V_MOTION,    vals[1]);
+
+  Blynk.virtualWrite(V_OBSTACLE,  vals[2]);
+
+  Blynk.virtualWrite(V_PIR_BUZ,   vals[3]);
+
+  Blynk.virtualWrite(V_MAN_BUZ,   vals[4]);
+
+  Blynk.virtualWrite(V_DIRECTION, vals[5]);
+
+  Blynk.virtualWrite(V_SMS_COUNT, vals[6]);
+
+  // =====================================================
+  // MOTION ALERT
+  // =====================================================
+
+  if (vals[1] == 1 && !lastMotionFlag) {
+
+    Blynk.logEvent(
+      "motion_alert",
+      "Motion detected by Security Robot!"
+    );
+  }
+
+  lastMotionFlag = (vals[1] == 1);
+}

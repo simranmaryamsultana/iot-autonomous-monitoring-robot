@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<title>AI Attendance</title>
+
+<link rel="stylesheet"
+href="{{ url_for('static', filename='style.css') }}">
+
+</head>
+
+<body>
+
+<div class="sidebar">
+
+<h2>AI Vision</h2>
+
+<a href="/">Dashboard</a>
+
+<a href="/add_person">Add Person</a>
+
+<a href="/train_model">Train Model</a>
+
+<a href="/start_attendance">Start Attendance</a>
+
+<a href="/records">Attendance Records</a>
+
+</div>
+
+<div class="main">
+
+<div class="header">
+
+<h1>
+AI Face Recognition Attendance
+</h1>
+
+<div class="status">
+
+<span class="online-dot"></span>
+
+System Active
+
+</div>
+
+</div>
+
+<div class="cards">
+
+<div class="card">
+
+<h3>Students</h3>
+
+<p>ACTIVE</p>
+
+</div>
+
+<div class="card">
+
+<h3>Teachers</h3>
+
+<p>ACTIVE</p>
+
+</div>
+
+<div class="card">
+
+<h3>Recognition AI</h3>
+
+<p>RUNNING</p>
+
+</div>
+
+</div>
+
+<div class="table-box">
+
+<h2>Recent Attendance</h2>
+
+{{ records|safe }}
+
+</div>
+
+</div>
+
+</body>
+</html>
